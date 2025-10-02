@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech Translate App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <!-- Floating background cubes -->
+    <div class="cube"></div>
+    <div class="cube"></div>
+    <div class="cube"></div>
+    <div class="cube"></div>
+    <div class="cube"></div>
+    <div class="cube"></div>
+
+    <div class="wrapper">
+        <div class="container">
+            <h2>🎤 Speech Translator</h2>
+
+            <!-- Upload form -->
+            <form id="uploadForm" enctype="multipart/form-data">
+                <input type="file" name="audio" accept="audio/*" required>
+                <button type="submit">Upload & Translate</button>
+            </form>
+
+            <!-- Results -->
+            <div id="results" style="display:none; margin-top:20px;">
+                <div class="card">
+                    <h3>Recognized Speech</h3>
+                    <p id="recognized"></p>
+                </div>
+
+                <div class="card">
+                    <h3>Translations</h3>
+                    <ul id="translations"></ul>
+                </div>
+
+                <div class="card">
+                    <h3>BERT Scores</h3>
+                    <ul id="bertScores"></ul>
+                </div>
+
+                <button id="downloadAllBtn">⬇ Download All Translations (ZIP)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById("uploadForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+
+            const response = await fetch("/process", { method: "POST", body: formData });
+            const result = await response.json();
+
+            if (result.error) {
+                alert(result.error);
+                return;
+            }
+
+            // Show recognized text
+            document.getElementById("recognized").textContent = result.recognized_text;
+
+            // Show translations with text + audio download buttons
+// Show translations with aligned download + audio buttons
+const translationsList = document.getElementById("translations");
+translationsList.innerHTML = "";
+for (let lang in result.translations) {
+    let li = document.createElement("li");
+    li.innerHTML = `
+        <div>
+            <strong>${lang}: </strong> ${result.translations[lang]}
+        </div>
+        <div class="translation-actions">
+            <a href="/download/${lang}" target="_blank">Text</a>
+            <a href="/download_audio/${lang}" target="_blank">Audio</a>
+        </div>
+    `;
+    translationsList.appendChild(li);
+}
+
+
+            // Show BERT scores
+            const scoresList = document.getElementById("bertScores");
+            scoresList.innerHTML = "";
+            result.bert_scores.forEach(score => {
+                let li = document.createElement("li");
+                li.textContent = `${score.lang} → Precision: ${score.precision.toFixed(3)}, Recall: ${score.recall.toFixed(3)}, F1: ${score.f1.toFixed(3)}`;
+                scoresList.appendChild(li);
+            });
+
+            // Reveal results
+            document.getElementById("results").style.display = "block";
+        });
+
+        // Download all translations
+        document.getElementById("downloadAllBtn").addEventListener("click", () => {
+            window.location.href = "/download_all";
+        });
+    </script>
+</body>
+</html>
